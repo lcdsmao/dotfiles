@@ -10,7 +10,14 @@ alias gkill='pkill -9 -l -f gradle-launcher'
 function adblink() { adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "'$1'"; }
 function adbtext() { adb shell input text "'$1'"; }
 
-function adbsp() { adb shell pm list package -3 | fzf | cut -d':' -f2; }
+function adbsp() {
+    local selected_device
+    local selected_package
+
+    selected_device=$(adbs) || return
+    selected_package=$(command adb -s "$selected_device" shell pm list package -3 | tr -d '\r' | fzf) || return
+    printf '%s\n' "$selected_package" | cut -d':' -f2
+}
 
 alias lcg="adb logcat -v color"
 alias lccrash="lcg AndroidRuntime:E '*:S'" # prints only Crash logs, if AndroidStudio is not working use this command.
@@ -236,10 +243,10 @@ function adb() {
         selected_device=$(adbs)
 
         if [ -n "$selected_device" ]; then
-            echo "Targeting device: $selected_device"
+            echo "Targeting device: $selected_device" >&2
             command adb -s "$selected_device" "$@"
         else
-            echo "Selection cancelled."
+            echo "Selection cancelled." >&2
             return 1
         fi
     fi

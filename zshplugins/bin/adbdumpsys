@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Fork from https://github.com/Kardelio/easy-dumpsys/blob/master/easy-dumpsys
-taskcolor="\033[0;30;107m"
-taskcolorDim="\033[2;30;107m"
-activitycolor="\033[44;93m"
-fragmentcolor="\033[95m"
-tagcolor="\033[92m"
-infocolor="\033[36m"
-objectcolor="\033[2m"
-packagecolor="\033[36;2m"
-reset="\033[0m"
+taskcolor=$'\033[0;30;107m'
+taskcolorDim=$'\033[2;30;107m'
+activitycolor=$'\033[44;93m'
+fragmentcolor=$'\033[95m'
+tagcolor=$'\033[92m'
+infocolor=$'\033[36m'
+objectcolor=$'\033[2m'
+packagecolor=$'\033[36;2m'
+activecolor=$'\033[93m'
+reset=$'\033[0m'
 
 DIR=$(dirname "$0")
 versionFile="$DIR/.version"
@@ -43,7 +44,7 @@ function adbSelectDevice() {
   local devs
   local selected_dev
   local dev_cnt
-  devs="$(command adb devices -l | awk 'NR > 1 { print }')"
+  devs="$(command adb devices -l | tr -d '\r' | awk 'NR > 1 { print }')"
   dev_cnt="$(echo "$devs" | wc -l)"
   if [[ $dev_cnt -le 1 ]]; then
     selected_dev="$devs"
@@ -53,12 +54,18 @@ function adbSelectDevice() {
   echo "$selected_dev" | awk '{ print $1 }'
 }
 
-function adbFzf() {
-  command adb -s "$(adbSelectDevice)" "$@"
-}
-
 function selectAndPreparePackage() {
+  local selected_device=""
   package=$1
+
+  if [[ -z "$useSpecificFile" ]]; then
+    selected_device="$(adbSelectDevice)"
+    if [[ -z "$selected_device" ]]; then
+      echo "No ADB device selected!" >&2
+      exit 1
+    fi
+  fi
+
   if [ $argsCount -eq 0 ] && [ -z "$useSpecificFile" ]; then
     fzf_installed=$(which fzf)
     if [[ -z ${fzf_installed} ]]; then
@@ -66,7 +73,7 @@ function selectAndPreparePackage() {
       echo "Install FZF to enable this feature"
       exit 1
     else
-      packToUse=$(adbFzf shell pm list package -3 | fzf | cut -d':' -f2)
+      packToUse=$(command adb -s "$selected_device" shell pm list package -3 | tr -d '\r' | fzf | cut -d':' -f2)
       echo "Using package: $packToUse"
       package="$packToUse"
       if [[ -z "$package" ]]; then
@@ -78,7 +85,7 @@ function selectAndPreparePackage() {
 
   # The all important adb dumpsys command
   if [[ -z "$useSpecificFile" ]]; then
-    adbFzf shell dumpsys activity "$package" > "$dsFileName"
+    command adb -s "$selected_device" shell dumpsys activity "$package" | tr -d '\r' > "$dsFileName"
   else
     cat "$useSpecificFile" > "$dsFileName"
   fi
@@ -138,13 +145,13 @@ while getopts khf:v flag; do
       ;;
     k)
       echo "Keeping the file: $dsFileName"
-      printf "${infocolor}Keeping the file: ${dsFileName}${reset}\n"
+      printf '%sKeeping the file: %s%s\n' "$infocolor" "$dsFileName" "$reset"
       keepFile=true
       shift 1
       ;;
     f)
       useSpecificFile="${OPTARG}"
-      printf "${infocolor}Using a specific file instead: ${useSpecificFile}${reset}\n"
+      printf '%sUsing a specific file instead: %s%s\n' "$infocolor" "$useSpecificFile" "$reset"
       shift 2
       ;;
   esac
@@ -206,12 +213,12 @@ while IFS= read -r line; do
     echo "T $taskName - - -" >> "$mapFile"
   elif [[ "$line" =~ "  ACTIVITY".* ]]; then
     activityCounter=$((activityCounter + 1))
-    activityDisplayLine=$(printf "$line" | sed -e 's/^[[:space:]]*//' | cut -d' ' -f2 | cut -d'/' -f2)
+    activityDisplayLine=$(printf '%s\n' "$line" | sed -e 's/^[[:space:]]*//' | cut -d' ' -f2 | cut -d'/' -f2)
     activityStateLine=$(sed -n "$((simpleLineIterator + 1))p" "$simpleFile")
     SAVEIFS=$IFS
     IFS=' ' read -r -a array <<< "$activityStateLine"
     IFS=$SAVEIFS
-    resumedPreManip=$(printf "${array[1]}" | cut -d'=' -f2)
+    resumedPreManip=$(printf '%s' "${array[1]}" | cut -d'=' -f2)
     ext="-"
     if [[ "$resumedPreManip" == true ]]; then
       ext="Active"
@@ -221,19 +228,19 @@ while IFS= read -r line; do
   #elif [[ "$line" =~ [[:space:]]{2,}[a-zA-Z1-9]+\{[a-z0-9]+\}\ \( ]]; then
   #elif [[ "$line" =~ \ [a-zA-Z1-9]+\{[a-z0-9\}]+\ .*id\= ]]; then
   elif [[ "$line" =~ \ [a-zA-Z1-9]+\{[a-z0-9\}]+\  ]]; then
-    numberOfSpace=$(printf "$line" | awk -F'[^ ]' '{print length($1),NR}' | awk '{print $1}')
+    numberOfSpace=$(printf '%s\n' "$line" | awk -F'[^ ]' '{print length($1),NR}' | awk '{print $1}')
     #if [[ ! "$numberOfSpace" == 4 ]] && [[ ! "$numberOfSpace" == 6 ]]; then
     if [[ ! "$numberOfSpace" == 4 ]] && [[ ! "$numberOfSpace" == 6 ]] && [[ ! "$numberOfSpace" == 8 ]]; then
       levelA=$((numberOfSpace - levelOneConstant))
       levelB=$((levelA / levelIterator))
       level=$((levelB + 1))
     fi
-    wholeFragment=$(printf "$line" | perl -nle 'm/([a-zA-Z0-9]*{[a-z0-9}]*)/; print $1')
-    fragmentTag=$(printf "$line" | perl -nle 'm/(tag=([a-zA-Z0-9-_]+))/; print $2')
+    wholeFragment=$(printf '%s\n' "$line" | perl -nle 'm/([a-zA-Z0-9]*{[a-z0-9}]*)/; print $1')
+    fragmentTag=$(printf '%s\n' "$line" | perl -nle 'm/(tag=([a-zA-Z0-9-_]+))/; print $2')
     if [[ -z "$fragmentTag" ]]; then
       fragmentTag="-"
     fi
-    externalPackager=$(printf "$line" | perl -nle 'm/([a-z0-9A-Z_]*(\.[A-Za-z0-9_]+)+[A-Z0-9a-z_]*)/; print $1')
+    externalPackager=$(printf '%s\n' "$line" | perl -nle 'm/([a-z0-9A-Z_]*(\.[A-Za-z0-9_]+)+[A-Z0-9a-z_]*)/; print $1')
     if [[ -z "$externalPackager" ]]; then
       echo "F $wholeFragment $level - ${fragmentTag}" >> "$mapFile"
     else
@@ -258,16 +265,16 @@ while IFS= read -r line; do
   if [[ "$part1" == "T" ]]; then
     echo ""
     #printf "TASK: ${taskcolor}---> $part2 <---${reset}\n"
-    printf "${taskcolorDim}--->${taskcolor} $part2 ${taskcolorDim}<---${reset}\n"
+    printf '%s--->%s %s %s<---%s\n' "$taskcolorDim" "$taskcolor" "$part2" "$taskcolorDim" "$reset"
   elif [[ "$part1" == "A" ]]; then
     barMap=()
     currentActivtyNum=$((currentActivtyNum + 1))
     activeStatus=""
     if [[ "$part3" == "Active" ]]; then
-      activeStatus=" - \033[93mActive\033[0m"
+      activeStatus=" - ${activecolor}Active${reset}"
     fi
     echo ""
-    printf "${activitycolor}$part2${reset}${activeStatus}\n"
+    printf '%s%s%s%s\n' "$activitycolor" "$part2" "$reset" "$activeStatus"
   elif [[ "$part1" == "F" ]]; then
     nextActLineNum=$((currentActivtyNum + 1))
     nextActLine="${activityMap[$nextActLineNum]}"
@@ -314,8 +321,8 @@ while IFS= read -r line; do
       fi
     done
     #might not have closing bracket
-    fr=$(printf "$part2" | cut -d'{' -f1)
-    oc=$(printf "$part2" | cut -d'{' -f2 | sed 's/\}//g')
+    fr=$(printf '%s' "$part2" | cut -d'{' -f1)
+    oc=$(printf '%s' "$part2" | cut -d'{' -f2 | sed 's/\}//g')
 
     tagForFrag=" "
     if [[ "$part5" != "-" ]]; then
@@ -323,9 +330,9 @@ while IFS= read -r line; do
     fi
     #oc=$(printf "$part2" | cut -d'{' -f2 | cut -d'}' -f1)
     if [[ "$part4" != "-" ]]; then
-      printf "${fragmentcolor}${fr}${reset}${tagForFrag}- ${objectcolor}${oc} ${packagecolor}(${part4})${reset}\n"
+      printf '%s%s%s%s- %s%s %s(%s)%s\n' "$fragmentcolor" "$fr" "$reset" "$tagForFrag" "$objectcolor" "$oc" "$packagecolor" "$part4" "$reset"
     else
-      printf "${fragmentcolor}${fr}${reset}${tagForFrag}- ${objectcolor}${oc}${reset}\n"
+      printf '%s%s%s%s- %s%s%s\n' "$fragmentcolor" "$fr" "$reset" "$tagForFrag" "$objectcolor" "$oc" "$reset"
     fi
   fi
 done < "$mapFile"
