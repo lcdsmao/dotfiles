@@ -87,3 +87,6 @@
     - command: 'bash scripts/herdr-setup.sh'
       description: Linking Herdr plugins
       stdout: true
+    - command: 'bash scripts/yazi-setup.sh'
+      description: Installing Yazi plugins
+      stdout: true

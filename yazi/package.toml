@@ -1,7 +1,7 @@
 [[plugin.deps]]
-use = "Gallardo994/clippy"
-rev = "8ce5541"
-hash = "977c6f4ffceada33ced20d941f1defab"
+use = "XYenon/clipboard"
+rev = "4b4b6c5"
+hash = "cdcc9c84c9757d585af78c87b012f38b"
 
 [flavor]
 deps = []
