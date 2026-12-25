@@ -57,7 +57,11 @@
       force: true
     ~/.config/yazi/:
       glob: true
-      path: yazi/*
+      path: yazi/*.toml
+    ~/.config/yazi/plugins/:
+      glob: true
+      force: true
+      path: yazi/plugins/*
     ~/.zshconfig/plugins:
       glob: true
       force: true

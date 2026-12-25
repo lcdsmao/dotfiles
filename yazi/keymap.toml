@@ -20,7 +20,7 @@ run = 'shell -- ya emit cd "$(git rev-parse --show-toplevel)"'
 desc = "Change directory to git root"
 
 [[mgr.prepend_keymap]]
-# The custom plugin is renamed to avoid Yazi's built-in "clipboard" name.
+# Uses local yazi/plugins/clippy.yazi (requires clippy CLI)
 on = [ "c", "y" ]
-run = [ "yank", 'plugin clipboard-sync -- --action=copy' ]
+run = [ "yank", "plugin clippy" ]
 desc = "Copy file to system clipboard"
