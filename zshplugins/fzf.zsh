@@ -26,6 +26,9 @@ export FZF_DEFAULT_OPTS=$FZF_DEFAULT_OPTS'
   --color=border:#32364c,label:#aeaeae,query:#d9d9d9
   --border="rounded" --border-label="" --preview-window="border-rounded" --prompt="> "
   --marker=">" --pointer="◆" --separator="─" --scrollbar="│"'
+# Toggle .gitignore filtering in fzf with Ctrl-o (avoids Ctrl-i/Tab, Ctrl-g abort, Ctrl-s prefix)
+export FZF_DEFAULT_OPTS=$FZF_DEFAULT_OPTS"
+  --bind 'ctrl-o:transform:[ \"\$FZF_PROMPT\" = \"all> \" ] && echo \"change-prompt(> )+reload(fd --type f --hidden --follow --exclude .git)\" || echo \"change-prompt(all> )+reload(fd --type f --hidden --follow --no-ignore --exclude .git)\"'"
 
 # Use fd (https://github.com/sharkdp/fd) instead of the default find
 # command for listing path candidates.
